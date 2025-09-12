@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ouvir para Mudar: O Voo das Promessas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --laranja-jamildo: #f83d03;
+            --azul-jamildo: #024796;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            background: #e0f2fe;
+        }
+        
+        #scene-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-image: radial-gradient(circle at top left, rgba(2, 71, 150, 0.05), transparent 40%),
+                              radial-gradient(circle at bottom right, rgba(248, 61, 3, 0.05), transparent 50%);
+        }
+
+        #map-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 90%;
+            height: 80%;
+            max-width: 1400px;
+            transform: translate(-50%, -50%);
+        }
+
+        #map-svg-container {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 10px 20px rgba(0,0,0,0.1));
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #map-svg-container svg path {
+            fill: none;
+            stroke: var(--laranja-jamildo);
+            stroke-width: 5;
+            stroke-linejoin: round;
+        }
+        
+        .location-pin {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            transform-origin: center center;
+        }
+        .location-pin:hover {
+            transform: translate(-50%, -50%) scale(1.1);
+            z-index: 15;
+        }
+        
+        .pin-dot {
+            width: 20px;
+            height: 20px;
+            background-color: var(--laranja-jamildo);
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .pin-label {
+            margin-top: 8px;
+            font-weight: 900;
+            color: var(--azul-jamildo);
+            text-shadow: 0px 0px 5px white, 0px 0px 5px white, 0px 0px 5px white;
+            font-size: clamp(14px, 1.5vw, 18px);
+        }
+
+        #governor-marker {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background-color: white;
+            border: 4px solid var(--azul-jamildo);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: top 2s cubic-bezier(0.65, 0, 0.35, 1), left 2s cubic-bezier(0.65, 0, 0.35, 1);
+            z-index: 20;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        #governor-marker img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 50%;
+            right: 1.5rem;
+            transform: translate(110%, -50%);
+            width: 90%;
+            max-width: 380px;
+            height: 80vh;
+            max-height: 650px;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            z-index: 30;
+            transition: transform 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #info-panel.visible {
+            transform: translate(0, -50%);
+        }
+        
+        @media (max-width: 900px) {
+            #map-wrapper { width: 95%; height: 95%; }
+            #info-panel { right: 50%; transform: translate(50%, 110%); top: auto; bottom: 1.5rem; width: 90%; height: 50vh; max-height: 400px; }
+            #info-panel.visible { transform: translate(50%, 0); }
+            #governor-marker { width: 60px; height: 60px; border-width: 3px;}
+        }
+        
+        .jamildo-logo { position: absolute; top: 20px; left: 20px; z-index: 50; }
+        .jamildo-logo img { width: 120px; }
+
+        #header-instructions {
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .map-disclaimer {
+             position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: #4b5563;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <a href="https://jamildo.com" target="_blank" class="jamildo-logo">
+        <img src="https://jamildo.com/media/uploads/logojamildo.png" alt="Logo Jamildo"
+             onerror="this.onerror=null;this.src='https://placehold.co/120x40/024796/ffffff?text=Jamildo';">
+    </a>
+
+    <div id="header-instructions" class="absolute top-4 right-4 max-w-xs md:max-w-sm p-4 text-right z-40 bg-white/30 backdrop-blur-sm rounded-2xl">
+        <h1 class="text-[var(--azul-jamildo)] text-xl md:text-2xl font-black" style="font-family: 'Inter', sans-serif; text-shadow: 1px 1px 2px rgba(255,255,255,0.7);">Viaje pelos projetos do Ouvir para Mudar</h1>
+        <p class="text-[var(--azul-jamildo)] text-xs md:text-sm mt-1" style="text-shadow: 1px 1px 2px rgba(255,255,255,0.7);">Clique em uma cidade para ver as promessas anunciadas por Raquel Lyra.</p>
+    </div>
+
+    <div id="scene-container">
+        <div id="map-wrapper">
+            <div id="map-svg-container">
+                 <svg id="map-contour" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet">
+                    <path transform="scale(1.35) translate(-105, -85)" d="M68.5,214.3c-23-28.8-31-68.2-18.4-103.8c12.5-35.6,42.2-61.9,78.2-71.1c42.8-11,88.4,2.2,122.2,28.8 C301.1,114.7,358,131,416.9,127c60.3-4.1,120.9-28.8,176.4-62.1c25.4-15.3,55-25.4,85.6-26.4c52.9-1.8,102.3,25.8,137.5,65.8 c29.1,33.1,46,76.5,45.1,122.2c-0.9,45.8-19.1,89-49.8,122.2c-29.4,31.8-69.3,51.8-112.5,55.5c-45.6,3.9-90.1-8.1-128.5-28.8 c-47.5-25.4-99.7-41.2-154-41.9c-70.3-0.9-138.8,25.4-192.4,69.5C189.9,444.1,133.5,471,72.6,470.1 c-53.1-0.7-101.9-29.3-131.6-70.9c-20.7-29-31.5-64.8-29.1-101.4C14.7,262.3,35.1,235,68.5,214.3z"></path>
+                </svg>
+            </div>
+            <!-- Cidades e Marcador serão inseridos aqui -->
+        </div>
+
+        <!-- Painel de Informações -->
+        <div id="info-panel">
+             <div id="info-panel-header" class="flex justify-between items-center">
+                <h2 id="panel-title" class="text-xl font-black text-[var(--azul-jamildo)]">O Voo das Promessas</h2>
+                <button id="close-panel" class="text-2xl text-gray-500 hover:text-gray-800">&times;</button>
+             </div>
+             <div id="info-panel-content" class="p-4 space-y-4 text-sm overflow-y-auto">
+                <!-- Conteúdo dinâmico aqui -->
+             </div>
+        </div>
+        <p class="map-disclaimer">*Mapa meramente ilustrativo</p>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const locations = {
+            recife: { name: "Recife", coords: { x: 88, y: 65 }, data: { "Saúde": [{text:"Investimentos em 13 unidades de saúde, construção e reforma de hospitais e maternidades.", value: "R$ 240+ milhões"}], "Tecnologia": [{text:"Requalificação do Espaço Ciência, CISAM e Parque Memorial Arcoverde.", value: "R$ 62,3 milhões"}], "Segurança": [{text:"Construção de Academia de Defesa Social, Batalhões da PM, novas delegacias e mais.", value: "R$ 99,8 milhões"}], "Habitação e Mobilidade": [{text:"Construção de residenciais, regularização fundiária e pacote de obras de mobilidade na RMR.", value: "R$ 383,7 milhões"}], }},
+            santa_cruz: { name: "Sta. Cruz do Cap.", coords: { x: 58, y: 68 }, data: { "Mobilidade": [{text:"Restauração da PE-145 (Brejo da Madre de Deus/Jataúba).", value: "R$ 24,3 milhões"}], "Habitação": [{text:"Construção de 144 unidades habitacionais.", value: "N/A"}], "Recursos Hídricos": [{text:"Instalação de 20 sistemas de dessalinização e 2 novas ETAs.", value: "N/A"}], "Segurança": [{text:"Construção de Delegacias e Corpo de Bombeiros na região.", value: "N/A"}], }},
+            serra_talhada: { name: "Serra Talhada", coords: { x: 32, y: 55 }, data: { "Saúde": [{text:"Construção da Maternidade de Serra Talhada e investimentos em hospitais regionais.", value: "N/A"}], "Segurança": [{text:"Construção do IML e novas Delegacias na região.", value: "N/A"}], "Recursos Hídricos": [{text:"20 sistemas de dessalinização e melhorias nos sistemas de água.", value: "N/A"}], "Educação": [{text:"Requalificação de 42 escolas da GRE Sertão do Alto Pajeú.", value: "N/A"}], }},
+            arcoverde: { name: "Arcoverde", coords: { x: 42, y: 75 }, data: { "Saúde": [{text:"Aquisição de equipamentos para o Hospital Regional.", value: "N/A"}], "Educação": [{text:"Construção da Escola Técnica de Pesqueira e requalificação de 110 escolas.", value: "N/A"}], "Segurança": [{text:"Construção da Delegacia de Ibimirim.", value: "N/A"}], "Infraestrutura": [{text:"Nova subestação de energia e infraestrutura turística em Cimbres.", value: "N/A"}], }},
+            garanhuns: { name: "Garanhuns", coords: { x: 53, y: 85 }, data: { "Saúde": [{text:"Construção da Maternidade de Garanhuns e manutenção do Hospital Dom Moura.", value: "R$ 62,9 milhões"}], "Educação": [{text:"Construção de EREM, Escola Técnica e requalificação de 52 escolas.", value: "R$ 33,6+ milhões"}], "Recursos Hídricos": [{text:"18 sistemas de dessalinização e obras na Adutora do Agreste.", value: "R$ 18,6 milhões"}], "Energia": [{text:"Implantação do Complexo Colinas para geração de energia limpa.", value: "R$ 268 milhões"}], }},
+            floresta: { name: "Floresta", coords: { x: 28, y: 80 }, data: { "Educação": [{text:"Requalificação e reforma de 115 escolas da GRE Floresta.", value: "R$ 300 milhões"}], "Infraestrutura": [{text:"Manutenção de vias e capeamento asfáltico na região.", value: "R$ 2,57 milhões"}], "Segurança": [{text:"Construção da 5ª Seção do Corpo de Bombeiros.", value: "R$ 4,8 milhões"}], }},
+            caruaru: { name: "Caruaru", coords: { x: 68, y: 60 }, data: { "Saúde": [{text:"Investimentos em equipamentos e reformas para UPA e hospitais da região.", value: "N/A"}], "Educação": [{text:"Construção de Escolas Técnicas e requalificação de 61 escolas.", value: "N/A"}], "Segurança": [{text:"Construção de 4 novas Delegacias e um Batalhão da PM.", value: "N/A"}], "Mobilidade": [{text:"Restauração das rodovias PE-180 e PE-071.", value: "N/A"}], }},
+            salgueiro: { name: "Salgueiro", coords: { x: 22, y: 48 }, data: { "Educação": [{text:"Requalificação de 37 escolas estaduais da GRE Salgueiro.", value: "R$ 100 milhões"}], "Recursos Hídricos": [{text:"Recuperação da Barragem de Poço Grande e novo sistema de abastecimento.", value: "R$ 19,1 milhões"}], "Saúde": [{text:"Manutenção do Hospital Regional Inácio de Sá.", value: "R$ 5 milhões"}], }},
+            petrolina: { name: "Petrolina", coords: { x: 13, y: 40 }, data: { "Recursos Hídricos": [{text:"Ampliação e melhorias no sistema de abastecimento de Petrolina e Lagoa Grande.", value: "R$ 65,3 milhões"}], "Educação": [{text:"Construção de quatro quadras escolares.", value: "R$ 3,1 milhões"}], "Tecnologia": [{text:"Implantação do Porto Digital em parceria com a Univasf.", value: "N/A"}], }},
+            ouricuri: { name: "Ouricuri", coords: { x: 18, y: 25 }, data: { "Mobilidade": [{text:"Restauração de trechos das rodovias PE-630 e PE-555.", value: "R$ 87,9 milhões"}], "Recursos Hídricos": [{text:"Obras no Sistema Adutor do Oeste e na adutora da ETA Luiz Gonzaga.", value: "R$ 6,7 milhões"}], "Segurança": [{text:"Construção da nova delegacia de Exu.", value: "R$ 1,7 milhão"}], }},
+            carpina: { name: "Carpina", coords: { x: 80, y: 50 }, data: { "Educação": [{text:"Construção de Escolas Técnicas e requalificação de 63 escolas.", value: "R$ 55,9+ milhões"}], "Segurança": [{text:"Construção do Corpo de Bombeiros em Goiana e da Delegacia de Carpina.", value: "R$ 7,1 milhões"}], "Habitação": [{text:"Início das obras do Residencial CTI Carpina.", value: "R$ 24,3 milhões"}], }},
+            palmares: { name: "Palmares", coords: { x: 73, y: 82 }, data: { "Mobilidade": [{text:"Construção da 2ª etapa da Rodovia PE-123.", value: "N/A"}], "Infraestrutura": [{text:"Obras de contenção de encostas e pavimentação em 5 municípios.", value: "N/A"}], "Segurança": [{text:"Construção de 4 novas Delegacias, 1 Complexo Policial e 1 BIESP.", value: "N/A"}], "Educação": [{text:"Construção de Escolas Técnicas e requalificação de 51 escolas.", value: "N/A"}], }},
+        };
+        
+        const mapWrapper = document.getElementById('map-wrapper');
+        const governorMarker = document.createElement('div');
+        governorMarker.id = 'governor-marker';
+        governorMarker.innerHTML = `<img src="https://jamildo.com/media/uploads/2025/09/raquel-lyra-hospital-saude_3v080958586.jpg" onerror="this.onerror=null;this.src='https://placehold.co/80x80/024796/FFFFFF?text=RL';" alt="Foto da Governadora Raquel Lyra">`;
+        mapWrapper.appendChild(governorMarker);
+
+        const infoPanel = document.getElementById('info-panel');
+        const panelTitle = document.getElementById('panel-title');
+        const panelContent = document.getElementById('info-panel-content');
+        const closePanelBtn = document.getElementById('close-panel');
+        const instructions = document.getElementById('header-instructions');
+        
+        let isFirstClick = true;
+        let isMoving = false;
+        
+        Object.keys(locations).forEach(key => {
+            const loc = locations[key];
+            const pin = document.createElement('div');
+            pin.className = 'location-pin';
+            pin.style.left = `${loc.coords.x}%`;
+            pin.style.top = `${loc.coords.y}%`;
+            pin.style.transform = 'translate(-50%, -50%)';
+            
+            pin.innerHTML = `
+                <div class="pin-dot"></div>
+                <div class="pin-label">${loc.name}</div>
+            `;
+            
+            pin.addEventListener('click', (e) => {
+                if(isMoving) return;
+                e.stopPropagation();
+                if(isFirstClick) {
+                    instructions.style.opacity = '0';
+                    instructions.style.visibility = 'hidden';
+                    isFirstClick = false;
+                }
+                moveToLocation(pin);
+                updateInfoPanel(loc);
+            });
+
+            mapWrapper.appendChild(pin);
+        });
+        
+        function moveToLocation(targetPin) {
+            isMoving = true;
+            const destX = targetPin.offsetLeft + (targetPin.offsetWidth / 2) - (governorMarker.offsetWidth / 2);
+            const destY = targetPin.offsetTop + (targetPin.offsetHeight / 2) - (governorMarker.offsetHeight / 2);
+            
+            governorMarker.style.left = `${destX}px`;
+            governorMarker.style.top = `${destY}px`;
+            
+            setTimeout(() => { isMoving = false; }, 2000);
+        }
+
+        function updateInfoPanel(location) {
+            panelTitle.textContent = location.name;
+            let contentHTML = '';
+            Object.keys(location.data).forEach(category => {
+                contentHTML += `<div class="promise-category mb-3"><h3 class="text-base font-bold text-[var(--azul-jamildo)] border-b-2 border-[var(--laranja-jamildo)] pb-1 mb-2">${category}</h3>`;
+                location.data[category].forEach(promise => {
+                    contentHTML += `<div class="promise-item text-gray-700 leading-snug">${promise.text}<strong class="text-[var(--laranja-jamildo)] ml-1">${promise.value !== 'N/A' ? `(${promise.value})` : ''}</strong></div>`;
+                });
+                contentHTML += `</div>`;
+            });
+            
+            panelContent.innerHTML = contentHTML;
+            infoPanel.classList.add('visible');
+        }
+
+        closePanelBtn.addEventListener('click', () => {
+            infoPanel.classList.remove('visible');
+        });
+
+        const initialPosition = () => {
+            const mapRect = mapWrapper.getBoundingClientRect();
+            governorMarker.style.transition = 'none';
+            const initialX = mapRect.width / 2 - governorMarker.offsetWidth / 2;
+            const initialY = mapRect.height / 2 - governorMarker.offsetHeight / 2;
+            governorMarker.style.left = `${initialX}px`;
+            governorMarker.style.top = `${initialY}px`;
+            setTimeout(() => {
+                 governorMarker.style.transition = 'top 2s cubic-bezier(0.65, 0, 0.35, 1), left 2s cubic-bezier(0.65, 0, 0.35, 1)';
+            }, 50);
+        }
+        
+        window.addEventListener('load', initialPosition);
+        window.addEventListener('resize', initialPosition);
+
+    });
+    </script>
+</body>
+</html>
+
+
